@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wp-post-doctor"
+version = "1.0.0"
+description = "Audit a WordPress posts CSV export for stale and thin posts, missing featured images, excerpts, and categories, duplicate titles and slugs, and stale drafts"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+
+[project.scripts]
+wp-post-doctor = "wp_post_doctor:main_entry"
+
+[tool.setuptools]
+py-modules = ["wp_post_doctor"]

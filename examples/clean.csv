@@ -1,0 +1,5 @@
+post_id,title,slug,status,published_date,last_modified_date,word_count,category,featured_image,excerpt,views
+C-201,How to Speed Up WordPress,how-to-speed-up-wordpress,published,2026-10-01,2026-11-10,1450,Tutorials,yes,yes,1200
+C-202,Fixing WooCommerce Checkout Errors,fixing-woocommerce-checkout-errors,published,2026-09-15,2026-11-17,300,WooCommerce,yes,yes,800
+C-203,WordPress Security Checklist,wordpress-security-checklist,published,2024-11-18,2026-11-10,900,Security,yes,yes,2500
+C-204,Draft: Holiday Gift Guide,holiday-gift-guide,draft,,2026-11-15,450,,yes,yes,0
