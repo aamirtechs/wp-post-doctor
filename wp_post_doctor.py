@@ -499,6 +499,26 @@ def refresh_priority(posts, findings, as_of):
     return rows
 
 
+def oldest_published_post(posts, as_of):
+    """Return the published post longest without an update, or None."""
+    oldest = None
+    for post in posts:
+        if post["status"] not in PUBLISHED_STATUSES:
+            continue
+        if post["last_modified_date"] is None:
+            continue
+        days = days_between(post["last_modified_date"], as_of)
+        views = post["views"] if post["views"] is not None else 0
+        key = (-days, -views, post["id"])
+        if oldest is None or key < oldest[0]:
+            oldest = (key, {
+                "post": post["id"],
+                "title": post["title"],
+                "days_since_update": days,
+            })
+    return oldest[1] if oldest is not None else None
+
+
 def summarize(posts, findings, as_of):
     """Return the summary counts for a post list and findings."""
     errors = sum(1 for item in findings if item.severity == "error")
@@ -534,7 +554,8 @@ def summarize(posts, findings, as_of):
             "total_views": total_views,
             "total_words": total_words,
             "refresh_priority": refresh_priority(
-                posts, findings, as_of)}
+                posts, findings, as_of),
+            "oldest_published": oldest_published_post(posts, as_of)}
 
 
 def render_text(posts, findings, summary):
@@ -553,6 +574,12 @@ def render_text(posts, findings, summary):
                  "%(total_words)s"
                  % {"total_views": format(summary["total_views"], ",d"),
                     "total_words": format(summary["total_words"], ",d")})
+    oldest = summary.get("oldest_published")
+    if oldest is not None:
+        lines.append("Oldest published post: %s (%s), %s days "
+                     "since update"
+                     % (oldest["post"], oldest["title"],
+                        fmt_days(oldest["days_since_update"])))
     lines.append("")
     lines.append("Refresh priority:")
     lines.append("%-8s %-40s %12s %10s %8s"
@@ -574,6 +601,7 @@ def render_text(posts, findings, summary):
 def render_json(posts, findings, summary):
     """Render the JSON report."""
     report = dict(summary)
+    report.pop("oldest_published", None)
     priority = []
     for row in summary["refresh_priority"]:
         priority.append({
