@@ -637,6 +637,9 @@ class TestRender(unittest.TestCase):
             "duplicate slugs: 1", text)
         self.assertIn("Total views: 180,600, total words: 20,685",
                       text)
+        self.assertIn(
+            "Oldest published post: P-103 (WordPress Security "
+            "Checklist), 1344.0 days since update", text)
         self.assertIn("Refresh priority:", text)
         self.assertIn("P-103", text)
 
@@ -645,7 +648,42 @@ class TestRender(unittest.TestCase):
         findings = findings + wpd.audit(posts, AS_OF)
         summary = wpd.summarize(posts, findings, AS_OF)
         text = wpd.render_text(posts, findings, summary)
+        self.assertIn(
+            "Oldest published post: C-203 (WordPress Security "
+            "Checklist), 8.0 days since update", text)
         self.assertIn("All posts clean.", text)
+
+    def test_oldest_published_post_omitted_without_parseable_date(self):
+        posts = [
+            make_post(id="P-1", status="published",
+                      last_modified_date=None),
+            make_post(id="P-2", status="draft",
+                      last_modified_date=datetime(2024, 1, 1,
+                                                  tzinfo=timezone.utc)),
+        ]
+        findings = wpd.audit(posts, AS_OF)
+        summary = wpd.summarize(posts, findings, AS_OF)
+        text = wpd.render_text(posts, findings, summary)
+        self.assertNotIn("Oldest published post:", text)
+
+    def test_oldest_published_post_365_days_and_json_unchanged(self):
+        posts = [
+            make_post(id="C-201", title="Recent Post", views=1200,
+                      last_modified_date=datetime(2026, 11, 10,
+                                                  tzinfo=timezone.utc)),
+            make_post(id="C-203", title="WordPress Security Checklist",
+                      views=2500,
+                      last_modified_date=datetime(2025, 11, 18,
+                                                  tzinfo=timezone.utc)),
+        ]
+        findings = wpd.audit(posts, AS_OF)
+        summary = wpd.summarize(posts, findings, AS_OF)
+        text = wpd.render_text(posts, findings, summary)
+        self.assertIn(
+            "Oldest published post: C-203 (WordPress Security "
+            "Checklist), 365.0 days since update", text)
+        report = json.loads(wpd.render_json(posts, findings, summary))
+        self.assertNotIn("oldest_published", report)
 
     def test_json_sample(self):
         posts, findings = wpd.parse_csv(SAMPLE_PATH, AS_OF)
