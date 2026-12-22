@@ -519,6 +519,33 @@ def oldest_published_post(posts, as_of):
     return oldest[1] if oldest is not None else None
 
 
+def category_breakdown(posts, findings):
+    """Return one row per category for published posts.
+
+    Posts with no category are grouped under "(no category)".
+    Rows are ranked by total views, highest first, then by name.
+    """
+    by_post = {}
+    for item in findings:
+        by_post.setdefault(item.post, []).append(item.rule)
+    rows = {}
+    for post in posts:
+        if post["status"] not in PUBLISHED_STATUSES:
+            continue
+        name = post["category"] or "(no category)"
+        row = rows.setdefault(name, {
+            "category": name, "posts": 0, "views": 0,
+            "stale": 0, "thin": 0, "findings": 0})
+        rules = by_post.get(post["id"], [])
+        row["posts"] += 1
+        row["views"] += post["views"] or 0
+        row["stale"] += rules.count("stale-post")
+        row["thin"] += rules.count("thin-post")
+        row["findings"] += len(rules)
+    return sorted(rows.values(),
+                  key=lambda row: (-row["views"], row["category"]))
+
+
 def summarize(posts, findings, as_of):
     """Return the summary counts for a post list and findings."""
     errors = sum(1 for item in findings if item.severity == "error")
@@ -555,7 +582,8 @@ def summarize(posts, findings, as_of):
             "total_words": total_words,
             "refresh_priority": refresh_priority(
                 posts, findings, as_of),
-            "oldest_published": oldest_published_post(posts, as_of)}
+            "oldest_published": oldest_published_post(posts, as_of),
+            "category_breakdown": category_breakdown(posts, findings)}
 
 
 def render_text(posts, findings, summary):
@@ -592,6 +620,16 @@ def render_text(posts, findings, summary):
                         fmt_days(row["days_since_update"]),
                         format(row["views"], ",d"),
                         row["findings"]))
+    lines.append("")
+    lines.append("Categories:")
+    lines.append("%-20s %6s %10s %6s %5s %8s"
+                 % ("category", "posts", "views", "stale", "thin",
+                    "findings"))
+    for row in summary["category_breakdown"]:
+        lines.append("%-20s %6d %10s %6d %5d %8d"
+                     % (truncate(row["category"], 20), row["posts"],
+                        format(row["views"], ",d"), row["stale"],
+                        row["thin"], row["findings"]))
     if summary["findings"] == 0:
         lines.append("")
         lines.append("All posts clean.")
@@ -602,6 +640,7 @@ def render_json(posts, findings, summary):
     """Render the JSON report."""
     report = dict(summary)
     report.pop("oldest_published", None)
+    report.pop("category_breakdown", None)
     priority = []
     for row in summary["refresh_priority"]:
         priority.append({
