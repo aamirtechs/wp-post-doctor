@@ -685,6 +685,48 @@ class TestRender(unittest.TestCase):
         report = json.loads(wpd.render_json(posts, findings, summary))
         self.assertNotIn("oldest_published", report)
 
+    def test_category_table_sample_rows(self):
+        posts, findings = wpd.parse_csv(SAMPLE_PATH, AS_OF)
+        findings = findings + wpd.audit(posts, AS_OF)
+        summary = wpd.summarize(posts, findings, AS_OF)
+        rows = [(row["category"], row["posts"], row["views"],
+                 row["stale"], row["thin"], row["findings"])
+                for row in summary["category_breakdown"]]
+        self.assertEqual(rows, [
+            ("Tutorials", 8, 55500, 3, 1, 11),
+            ("WooCommerce", 3, 32500, 1, 0, 2),
+            ("Security", 2, 29200, 1, 1, 6),
+            ("SEO", 3, 21800, 0, 0, 3),
+            ("Troubleshooting", 1, 12600, 0, 1, 1),
+            ("Development", 1, 11200, 0, 0, 0),
+            ("Performance", 1, 6100, 0, 1, 1),
+            ("Plugins", 1, 5600, 0, 0, 0),
+            ("News", 1, 3200, 0, 0, 1),
+            ("(no category)", 1, 2900, 0, 0, 1),
+            ("Maintenance", 1, 0, 0, 0, 1)])
+        text = wpd.render_text(posts, findings, summary)
+        self.assertIn("Categories:", text)
+        self.assertIn("Tutorials                 8     55,500"
+                      "      3     1       11", text)
+
+    def test_category_table_skips_drafts_and_scheduled(self):
+        posts = [
+            make_post(id="P-1", category="A", views=10),
+            make_post(id="P-2", category="B", status="draft"),
+            make_post(id="P-3", category="C", status="scheduled"),
+            make_post(id="P-4", category="", views=5),
+        ]
+        rows = wpd.category_breakdown(posts, [])
+        self.assertEqual([row["category"] for row in rows],
+                         ["A", "(no category)"])
+
+    def test_category_table_not_in_json(self):
+        posts, findings = wpd.parse_csv(SAMPLE_PATH, AS_OF)
+        findings = findings + wpd.audit(posts, AS_OF)
+        summary = wpd.summarize(posts, findings, AS_OF)
+        report = json.loads(wpd.render_json(posts, findings, summary))
+        self.assertNotIn("category_breakdown", report)
+
     def test_json_sample(self):
         posts, findings = wpd.parse_csv(SAMPLE_PATH, AS_OF)
         findings = findings + wpd.audit(posts, AS_OF)
