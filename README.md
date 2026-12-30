@@ -132,10 +132,10 @@ recorded data:
 Warnings, patterns worth investigating:
 
 * `stale-draft`: a draft last touched more than
-  `--stale-days` (default 365) before the `--as-of` date.
-  The last modified date is used, or the published date
-  when no modified date is recorded. A draft updated
-  exactly 365 days ago passes.
+  `--draft-days` before the `--as-of` date. This defaults
+  to `--stale-days` (365 unless changed). The last modified
+  date is used, or the published date when no modified date
+  is recorded. A draft exactly at the threshold passes.
 * `no-featured-image`: a published post with no featured
   image, so it shows no thumbnail in archives and social
   shares.
@@ -276,6 +276,13 @@ With `--strict`, `--check` also fails on warnings.
 `examples/warnings-only.csv` has one post with no featured
 image and one with no excerpt and no category, so it passes
 `--check` (exit 0) and fails `--check --strict` (exit 1).
+To flag drafts after 100 days without changing the 365-day
+threshold for published posts:
+
+```bash
+python3 wp_post_doctor.py examples/posts.csv --as-of 2026-11-18 --draft-days 100
+```
+
 With a 2000 day stale threshold the stale posts and stale
 drafts drop out of the sample report:
 
@@ -303,7 +310,8 @@ file.
 
 | Flag | Meaning |
 | --- | --- |
-| `--stale-days` | A published post not updated in more than this many days is flagged as stale, and a draft untouched for longer is flagged as a stale draft (default: 365) |
+| `--stale-days` | A published post not updated in more than this many days is flagged as stale, and drafts use the same threshold unless overridden (default: 365) |
+| `--draft-days` | Override the threshold for drafts only, in whole days (zero or more) |
 | `--min-words` | A published post with fewer words than this is flagged as thin (default: 300) |
 | `--as-of` | Date to compare last modified dates against, for example 2026-11-18 (default: now) |
 | `--json` | Emit JSON instead of text |
@@ -349,7 +357,7 @@ file.
 python3 -m unittest discover -s tests -v
 ```
 
-88 tests, all passing: date, integer, and flag parsing,
+93 tests, all passing: date, integer, and flag parsing,
 header aliases and BOM handling, malformed rows, invalid
 dates, word counts, and views, stale and thin posts at and
 around both thresholds, missing featured images, excerpts,
@@ -358,7 +366,7 @@ scheduled posts skipped from content checks, unknown
 statuses, modified-before-published dates, duplicate titles
 and slugs, refresh priority ranking, summary counts and
 totals, text and JSON output, and `--check` and `--strict`
-exit codes. The same 88 tests pass under pytest.
+exit codes. The same 93 tests pass under pytest.
 
 ## License
 

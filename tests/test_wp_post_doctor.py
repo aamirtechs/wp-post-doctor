@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
@@ -460,6 +460,23 @@ class TestAuditDrafts(unittest.TestCase):
         findings = wpd.audit([post], AS_OF)
         self.assertEqual(rules(findings), {"stale-draft"})
 
+    def test_draft_days_only_applies_after_the_threshold(self):
+        for days in (50, 100, 200):
+            modified = AS_OF - timedelta(days=days)
+            post = make_post(status="draft", published_date=None,
+                             last_modified_date=modified)
+            findings = wpd.audit([post], AS_OF, draft_days=100)
+            if days > 100:
+                self.assertEqual(rules(findings), {"stale-draft"})
+                self.assertIn("100 day stale threshold",
+                              findings[0].message)
+            else:
+                self.assertEqual(findings, [])
+        published = make_post(published_date=modified,
+                              last_modified_date=modified)
+        self.assertEqual(wpd.audit([published], AS_OF,
+                                   draft_days=100), [])
+
     def test_stale_draft_flag(self):
         post = make_post(
             status="draft",
@@ -741,6 +758,23 @@ class TestCli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("findings: 23, errors: 15, warnings: 8", out)
         self.assertIn("stale posts: 0", out)
+
+    def test_draft_days_flag_overrides_stale_days(self):
+        for flags, expected in (([], ["P-108", "P-128"]),
+                                (["--stale-days", "2000"], []),
+                                (["--stale-days", "2000",
+                                  "--draft-days", "365"],
+                                 ["P-108", "P-128"])):
+            code, out, _ = run_cli(SAMPLE_PATH, "--as-of",
+                                   "2026-11-18", "--json", *flags)
+            self.assertEqual(code, 0)
+            drafts = [f["post"] for f in json.loads(out)["findings"]
+                      if f["rule"] == "stale-draft"]
+            self.assertCountEqual(drafts, expected)
+
+    def test_negative_draft_days_rejected(self):
+        code, _, _ = run_cli(SAMPLE_PATH, "--draft-days", "-1")
+        self.assertEqual(code, 2)
 
     def test_min_words_flag_changes_counts(self):
         code, out, _ = run_cli(SAMPLE_PATH, "--as-of", "2026-11-18",

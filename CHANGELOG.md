@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* Set a separate age limit for stale drafts with --draft-days.
+  When omitted, drafts still use --stale-days.
+
 ## 1.0.0 - 2026-11-28
 
 Initial release.

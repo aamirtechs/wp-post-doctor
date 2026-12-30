@@ -342,8 +342,10 @@ def parse_csv(path, as_of):
 
 
 def audit(posts, as_of, stale_days=DEFAULT_STALE_DAYS,
-          min_words=DEFAULT_MIN_WORDS):
+          min_words=DEFAULT_MIN_WORDS, draft_days=None):
     """Audit a parsed post list and return a list of findings."""
+    if draft_days is None:
+        draft_days = stale_days
     findings = []
     for post in posts:
         post_id = post["id"]
@@ -422,14 +424,14 @@ def audit(posts, as_of, stale_days=DEFAULT_STALE_DAYS,
                 else published
             if last_touched is not None:
                 age = days_between(last_touched, as_of)
-                if age > stale_days:
+                if age > draft_days:
                     findings.append(Finding(
                         post_id, "stale-draft", "warning",
                         "draft last touched %s, %s days ago, "
                         "more than the %d day stale threshold, "
                         "so finish it or delete it"
                         % (last_touched.strftime("%Y-%m-%d"),
-                           fmt_days(age), stale_days)))
+                           fmt_days(age), draft_days)))
     findings.extend(check_duplicates(posts))
     return findings
 
@@ -644,6 +646,10 @@ def build_parser():
                         help="a published post not updated in "
                         "more than this many days is flagged "
                         "as stale (default: 365)")
+    parser.add_argument("--draft-days", type=parse_int_arg,
+                        help="flag drafts untouched for more "
+                        "than this many days (default: use "
+                        "--stale-days)")
     parser.add_argument("--min-words", type=parse_int_arg,
                         default=DEFAULT_MIN_WORDS,
                         help="a published post with fewer words "
@@ -682,7 +688,8 @@ def main(argv=None):
         return 2
     findings.extend(audit(posts, as_of,
                           stale_days=args.stale_days,
-                          min_words=args.min_words))
+                          min_words=args.min_words,
+                          draft_days=args.draft_days))
     summary = summarize(posts, findings, as_of)
     if args.json:
         report = render_json(posts, findings, summary)
